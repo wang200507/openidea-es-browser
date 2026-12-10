@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "es.url": {
+      "type": "string",
+      "title": "ES 连接 1",
+      "default": "",
+      "description": "ES 地址（bare host 或完整 URL），如 http://10.0.0.1:9200。应用时会弹窗确认允许访问该主机。"
+    },
+    "es.url2": {
+      "type": "string",
+      "title": "ES 连接 2（可选）",
+      "default": "",
+      "description": "第二套 ES 服务，留空则不显示。"
+    },
+    "es.url3": {
+      "type": "string",
+      "title": "ES 连接 3（可选）",
+      "default": "",
+      "description": "第三套 ES 服务，留空则不显示。"
+    },
+    "es.timeoutSeconds": {
+      "type": "integer",
+      "title": "Request timeout (seconds)",
+      "default": 15,
+      "minimum": 1,
+      "maximum": 120
+    }
+  }
+}

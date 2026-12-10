@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ES 查询构建器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--openidea-font-ui, system-ui, sans-serif);
+    font-size: var(--openidea-font-size, 13px);
+    color: var(--openidea-fg, #ccc);
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  button, select, input, textarea {
+    font: inherit;
+    color: var(--openidea-fg, #ccc);
+    background: var(--openidea-bg-input, rgba(255,255,255,.06));
+    border: 1px solid var(--openidea-border, #444);
+    border-radius: 6px;
+    padding: 4px 8px;
+    outline: none;
+  }
+  button { cursor: pointer; transition: background .12s, border-color .12s; white-space: nowrap; }
+  button:hover:not(:disabled) { background: var(--openidea-bg-hover, rgba(255,255,255,.1)); }
+  button:disabled { opacity: .5; cursor: default; }
+  select:focus, input:focus, textarea:focus { border-color: var(--openidea-focus-ring, var(--openidea-accent, #4a9eff)); }
+  .primary {
+    background: var(--openidea-accent, #2f81f7);
+    color: var(--openidea-fg-on-accent, #fff);
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .primary:hover:not(:disabled) { background: var(--openidea-accent, #2f81f7); filter: brightness(1.1); }
+  .mini { padding: 2px 8px; font-size: 12px; border-radius: 4px; }
+  .grow { flex: 1; }
+  .muted { color: var(--openidea-fg-muted, #999); }
+  .hidden { display: none !important; }
+
+  /* ---- 顶栏 ---- */
+  .bar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--openidea-bg-elevated, #1e1e1e);
+    border-bottom: 1px solid var(--openidea-border, #333);
+  }
+  .bar label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--openidea-fg-muted, #999); }
+  .bar select { max-width: 220px; }
+  .bar input[type=number] { width: 64px; }
+  .seg { display: inline-flex; border: 1px solid var(--openidea-border, #444); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 4px 12px; background: transparent; font-weight: 600; }
+  .seg button.on { background: var(--openidea-accent, #2f81f7); color: var(--openidea-fg-on-accent, #fff); }
+  .seg.small button { padding: 2px 10px; font-size: 12px; font-weight: 400; }
+
+  main { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    border: 1px solid var(--openidea-border, #333);
+    border-radius: 8px;
+    background: var(--openidea-bg-elevated, #1e1e1e);
+    overflow: hidden;
+  }
+  .card-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--openidea-border, #333);
+    background: var(--openidea-bg, #181818);
+  }
+  .card-head .adv { display: flex; align-items: center; gap: 5px; font-weight: 400; font-size: 12px; cursor: pointer; }
+
+  /* ---- 条件行 ---- */
+  #condRows { padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .cond { display: flex; align-items: center; gap: 8px; }
+  .cond .idx { width: 22px; text-align: right; color: var(--openidea-fg-muted, #888); font-size: 12px; flex: none; }
+  .cond input.f { width: 180px; font-family: var(--openidea-font-mono, monospace); }
+  .cond select.op { width: 160px; flex: none; }
+  .cond input.v { flex: 1; min-width: 120px; font-family: var(--openidea-font-mono, monospace); }
+  .cond input.v.rangeErr { border-color: var(--openidea-danger, #f44); }
+  .cond .del {
+    flex: none; border: none; background: transparent;
+    color: var(--openidea-fg-muted, #999); font-size: 15px; padding: 2px 6px;
+  }
+  .cond .del:hover { color: var(--openidea-danger, #f66); background: transparent; }
+  .hint { padding: 10px 12px; font-size: 12px; }
+
+  /* ---- DSL ---- */
+  #dslView, #dslEdit {
+    margin: 10px 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--openidea-bg-input, rgba(255,255,255,.04));
+    border: 1px solid var(--openidea-border, #333);
+    font-family: var(--openidea-font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow: auto;
+    max-height: 220px;
+    width: calc(100% - 24px);
+  }
+  #dslView { user-select: text; }
+  #dslEdit { resize: vertical; min-height: 120px; }
+
+  /* ---- 结果 ---- */
+  #resultMeta { font-weight: 400; font-size: 12px; }
+  #errorBanner {
+    margin: 10px 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--openidea-danger, #f44);
+    background: color-mix(in srgb, var(--openidea-danger, #f44) 12%, transparent);
+    color: var(--openidea-danger, #f66);
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-size: 12px;
+  }
+  #resultJson {
+    margin: 10px 12px; padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--openidea-bg-input, rgba(255,255,255,.04));
+    border: 1px solid var(--openidea-border, #333);
+    font-family: var(--openidea-font-mono, ui-monospace, monospace);
+    font-size: 12px; line-height: 1.5;
+    white-space: pre; overflow: auto; max-height: 360px;
+    user-select: text;
+  }
+  .tableWrap { margin: 10px 12px; overflow: auto; max-height: 360px; border: 1px solid var(--openidea-border, #333); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { padding: 5px 10px; text-align: left; border-bottom: 1px solid var(--openidea-border, #333); white-space: nowrap; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+  th { position: sticky; top: 0; background: var(--openidea-bg, #181818); font-weight: 600; z-index: 1; }
+  tbody tr:hover { background: var(--openidea-bg-hover, rgba(255,255,255,.05)); }
+  td.key { color: var(--openidea-fg-muted, #999); font-family: var(--openidea-font-mono, monospace); }
+  .emptyResult { padding: 14px; text-align: center; color: var(--openidea-fg-muted, #999); }
+  .notice {
+    margin: 20px auto; max-width: 460px; text-align: center;
+    border: 1px solid var(--openidea-warning, #fa0); border-radius: 8px; padding: 18px;
+    color: var(--openidea-fg-muted, #999);
+  }
+  .notice button { margin-top: 10px; }
+  .running { display: inline-block; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .4; } }
+</style>
+</head>
+<body>
+  <div id="noConn" class="notice hidden">
+    <div>没有可用的 ES 连接。<br>请先在 Settings › Plugins › ES Browser 中配置 es.url（最多 3 套），<br>应用设置并在弹窗中确认允许访问。</div>
+    <button id="retryBtn" class="primary">重新加载</button>
+  </div>
+
+  <header class="bar">
+    <label>连接 <select id="connSel"></select></label>
+    <label>索引 <select id="indexSel"></select></label>
+    <label>条数 <input id="sizeInput" type="number" min="1" max="200" value="20"></label>
+    <span class="seg" id="logicSeg">
+      <button data-v="AND" class="on">AND</button><button data-v="OR">OR</button>
+    </span>
+    <span class="grow"></span>
+    <button id="addCond">＋ 添加条件</button>
+    <button id="runBtn" class="primary">▶ 执行查询</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <span>查询条件</span><span id="condMeta" class="muted" style="font-weight:400;font-size:12px"></span>
+        <span class="grow"></span>
+        <span class="muted" style="font-weight:400;font-size:12px">组合方式 <b id="logicLabel">AND（同时满足）</b></span>
+      </div>
+      <div id="condRows"></div>
+      <div id="condEmpty" class="hint muted">暂无条件：点「＋ 添加条件」新增；不填条件时按 match_all 查询全部。</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span>查询 DSL</span>
+        <span class="grow"></span>
+        <label class="adv"><input type="checkbox" id="advChk"> 高级模式（直接编辑）</label>
+        <button id="copyDsl" class="mini">复制</button>
+      </div>
+      <pre id="dslView"></pre>
+      <textarea id="dslEdit" class="hidden" spellcheck="false"></textarea>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span>结果</span><span id="resultMeta" class="muted"></span>
+        <span class="grow"></span>
+        <span class="seg small" id="viewSeg">
+          <button data-v="table" class="on">表格</button><button data-v="json">JSON</button>
+        </span>
+        <button id="copyJson" class="mini">复制 JSON</button>
+      </div>
+      <div id="errorBanner" class="hidden"></div>
+      <div id="resultWrap"><div class="emptyResult">执行查询后这里显示结果</div></div>
+    </section>
+  </main>
+
+<script>
+"use strict";
+var START = "__QB_STATE__";
+
+var OPS = [
+  ["term", "term（精确等于）"],
+  ["terms", "terms（多值之一）"],
+  ["match", "match（全文匹配）"],
+  ["match_phrase", "match_phrase（短语）"],
+  ["prefix", "prefix（前缀）"],
+  ["wildcard", "wildcard（通配符 * ?）"],
+  ["fuzzy", "fuzzy（容错模糊）"],
+  ["regexp", "regexp（正则）"],
+  ["exists", "exists（字段存在）"],
+  ["range", "range（范围，JSON 对象）"]
+];
+
+var S = {
+  conn: 0, index: "", logic: "AND", size: 20,
+  conds: [], advanced: false, raw: "",
+  view: "table", result: null
+};
+var conns = [];
+var seq = 0;
+var running = false;
+var stateTimer = null;
+
+// ---- 桥接 ----
+function send(msg) {
+  try { openidea.postMessage(JSON.stringify(msg)); } catch (e) { /* frame 未就绪 */ }
+}
+function saveState() {
+  clearTimeout(stateTimer);
+  stateTimer = setTimeout(function () { send({ type: "state", state: stateForSave() }); }, 300);
+}
+function stateForSave() {
+  var s = {};
+  for (var k in S) s[k] = S[k];
+  try {
+    if (JSON.stringify(s).length > 180000) { s.result = { metaOnly: true, error: (S.result || {}).error || null }; }
+  } catch (e) { s.result = null; }
+  return s;
+}
+
+// ---- 工具 ----
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function fmtValue(v) {
+  if (v === null || v === undefined) return "null";
+  if (typeof v === "object") { try { return JSON.stringify(v); } catch (e) { return String(v); } }
+  return String(v);
+}
+function trunc(s, n) { s = String(s); return s.length > n ? s.slice(0, n) + "…" : s; }
+function copyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).catch(function () { legacyCopy(t); });
+  } else { legacyCopy(t); }
+}
+function legacyCopy(t) {
+  var ta = document.createElement("textarea");
+  ta.value = t; document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+}
+function totalOf(r) {
+  if (!r) return 0;
+  var t = r.total;
+  if (t && typeof t === "object") return t.value || 0;
+  if (typeof t === "number") return t;
+  return (r.hits || []).length;
+}
+
+// ---- 查询组装 ----
+function parseVal(raw) {
+  var t = String(raw).trim();
+  if (t === "") return "";
+  try { return JSON.parse(t); } catch (e) { return raw; }
+}
+function clause(c) {
+  var f = c.f.trim();
+  if (c.op === "exists") return { exists: { field: f } };
+  if (c.op === "range") {
+    var v;
+    try { v = JSON.parse(c.v); } catch (e) { throw new Error('条件「' + f + '」（range）的值必须是 JSON 对象，如 {"gte":1,"lte":9}'); }
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error('条件「' + f + '」（range）的值必须是 JSON 对象，如 {"gte":1,"lte":9}');
+    return { range: { [f]: v } };
+  }
+  if (c.op === "terms") {
+    var arr;
+    try { arr = JSON.parse(c.v); } catch (e) { arr = String(c.v).split(",").map(function (s) { return s.trim(); }).filter(Boolean); }
+    if (!Array.isArray(arr)) arr = [arr];
+    return { terms: { [f]: arr } };
+  }
+  return { [c.op]: { [f]: parseVal(c.v) } };
+}
+function buildBody() {
+  var qs = [];
+  for (var i = 0; i < S.conds.length; i++) {
+    if (S.conds[i].f.trim()) qs.push(clause(S.conds[i]));
+  }
+  var query;
+  if (!qs.length) query = { match_all: {} };
+  else if (S.logic === "AND") query = { bool: { must: qs } };
+  else query = { bool: { should: qs, minimum_should_match: 1 } };
+  return { size: clampSize(), query: query, track_total_hits: true };
+}
+function clampSize() {
+  var n = parseInt(S.size, 10);
+  if (isNaN(n)) n = 20;
+  return Math.max(1, Math.min(200, n));
+}
+
+// ---- 渲染 ----
+function renderConns() {
+  var sel = $("connSel");
+  sel.innerHTML = "";
+  conns.forEach(function (c) {
+    var o = document.createElement("option");
+    o.value = c.ci;
+    o.textContent = (c.error ? "✗ " : "") + c.label;
+    sel.appendChild(o);
+  });
+  var none = !conns.length;
+  $("noConn").classList.toggle("hidden", !none);
+  sel.disabled = none;
+  if (S.conn >= conns.length) S.conn = 0;
+  sel.value = String(S.conn);
+  renderIndices();
+}
+function renderIndices() {
+  var sel = $("indexSel");
+  sel.innerHTML = "";
+  var c = conns[S.conn];
+  var list = (c && c.indices) || [];
+  list.forEach(function (n) {
+    var o = document.createElement("option");
+    o.value = n; o.textContent = n;
+    sel.appendChild(o);
+  });
+  if (!list.some(function (n) { return n === S.index; })) S.index = list[0] || "";
+  sel.value = S.index;
+  sel.disabled = !list.length;
+}
+function renderLogic() {
+  var seg = $("logicSeg");
+  seg.querySelectorAll("button").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.v === S.logic);
+  });
+  $("logicLabel").textContent = S.logic === "AND" ? "AND（同时满足）" : "OR（满足任一）";
+}
+function renderConds() {
+  var wrap = $("condRows");
+  wrap.innerHTML = "";
+  $("condEmpty").classList.toggle("hidden", S.conds.length > 0);
+  $("condMeta").textContent = S.conds.length ? S.conds.length + " 个条件" : "";
+  S.conds.forEach(function (c, i) {
+    var row = el("div", "cond");
+    row.appendChild(el("span", "idx", String(i + 1) + "."));
+
+    var f = document.createElement("input");
+    f.className = "f"; f.placeholder = "字段名，如 user.name";
+    f.value = c.f;
+    f.addEventListener("input", function () { c.f = f.value; dslChanged(); });
+    row.appendChild(f);
+
+    var op = document.createElement("select");
+    op.className = "op";
+    OPS.forEach(function (o) {
+      var t = document.createElement("option");
+      t.value = o[0]; t.textContent = o[1];
+      if (o[0] === c.op) t.selected = true;
+      op.appendChild(t);
+    });
+    op.addEventListener("change", function () { c.op = op.value; renderConds(); dslChanged(); });
+    row.appendChild(op);
+
+    var v = document.createElement("input");
+    v.className = "v";
+    v.placeholder = c.op === "exists" ? "（无需值）"
+      : c.op === "range" ? '{"gte":1,"lte":9}'
+      : c.op === "terms" ? "值1, 值2 或 [JSON 数组]"
+      : "值（数字/布尔自动识别）";
+    v.value = c.v;
+    v.disabled = c.op === "exists";
+    v.addEventListener("input", function () {
+      c.v = v.value;
+      v.classList.remove("rangeErr");
+      if (c.op === "range" && c.v.trim()) {
+        try { var o = JSON.parse(c.v); if (!o || typeof o !== "object" || Array.isArray(o)) v.classList.add("rangeErr"); }
+        catch (e) { v.classList.add("rangeErr"); }
+      }
+      dslChanged();
+    });
+    v.addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+    row.appendChild(v);
+
+    var del = el("button", "del", "✕");
+    del.title = "删除条件";
+    del.addEventListener("click", function () { S.conds.splice(i, 1); renderConds(); dslChanged(); });
+    row.appendChild(del);
+    wrap.appendChild(row);
+  });
+}
+function currentBody() {
+  if (S.advanced) {
+    var t = $("dslEdit").value;
+    return { body: JSON.parse(t), raw: t }; // 抛错由调用方处理
+  }
+  return { body: buildBody(), raw: null };
+}
+function renderDsl() {
+  if (S.advanced) {
+    $("dslView").classList.add("hidden");
+    $("dslEdit").classList.remove("hidden");
+    if ($("dslEdit").value === "") $("dslEdit").value = S.raw || JSON.stringify(buildBody(), null, 2);
+    return;
+  }
+  $("dslView").classList.remove("hidden");
+  $("dslEdit").classList.add("hidden");
+  $("dslView").textContent = JSON.stringify(buildBody(), null, 2);
+}
+function dslChanged() {
+  renderDsl();
+  saveState();
+}
+function renderResult() {
+  var wrap = $("resultWrap");
+  wrap.innerHTML = "";
+  var banner = $("errorBanner");
+  banner.classList.add("hidden");
+  var meta = $("resultMeta");
+  var r = S.result;
+  var seg = $("viewSeg");
+  seg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset.v === S.view); });
+  if (!r) { meta.textContent = ""; wrap.appendChild(el("div", "emptyResult", "执行查询后这里显示结果")); return; }
+  if (!r.ok) {
+    banner.textContent = r.error || "查询失败";
+    banner.classList.remove("hidden");
+    meta.textContent = "";
+    wrap.appendChild(el("div", "emptyResult", "请根据错误信息修正条件或 DSL 后重试"));
+    return;
+  }
+  var n = totalOf(r);
+  var bits = ["命中 " + n + " 条", "展示 " + (r.hits || []).length + " 条", r.took + " ms"];
+  if (r.truncated) bits.push("（结果过大，仅展示前一部分）");
+  meta.textContent = bits.join(" · ");
+
+  if (S.view === "json") {
+    var pre = el("pre");
+    pre.id = "resultJson";
+    pre.textContent = JSON.stringify({ took: r.took, total: r.total, hits: r.hits }, null, 2);
+    wrap.appendChild(pre);
+    return;
+  }
+  var hits = r.hits || [];
+  if (!hits.length) { wrap.appendChild(el("div", "emptyResult", "没有命中的文档")); return; }
+  var cols = ["_id"];
+  var seen = {};
+  hits.slice(0, 30).forEach(function (h) {
+    var src = (h._source) || {};
+    Object.keys(src).forEach(function (k) {
+      if (!seen[k]) { seen[k] = true; cols.push(k); }
+    });
+  });
+  var outer = el("div", "tableWrap");
+  var table = el("table");
+  var thead = el("thead"); var trh = el("tr");
+  cols.forEach(function (c) { trh.appendChild(el("th", null, c)); });
+  thead.appendChild(trh); table.appendChild(thead);
+  var tbody = el("tbody");
+  hits.forEach(function (h) {
+    var src = h._source || {};
+    var tr = el("tr");
+    cols.forEach(function (c) {
+      var td;
+      if (c === "_id") td = el("td", "key", String(h._id || "-"));
+      else td = el("td", null, trunc(fmtValue(src[c]), 200));
+      td.title = td.textContent;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  outer.appendChild(table);
+  wrap.appendChild(outer);
+}
+function renderAll() {
+  $("sizeInput").value = clampSize();
+  renderConns();
+  renderLogic();
+  renderConds();
+  $("advChk").checked = S.advanced;
+  renderDsl();
+  renderResult();
+}
+
+// ---- 执行 ----
+function run() {
+  if (running) return;
+  var idx = S.index;
+  if (!idx) { showLocalError("请先选择索引（或刷新连接）"); return; }
+  var body;
+  try { body = currentBody().body; }
+  catch (e) { showLocalError(String(e.message || e)); return; }
+  running = true;
+  var btn = $("runBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="running">查询中…</span>';
+  hideError();
+  seq += 1;
+  send({ type: "run", seq: seq, ci: Number(S.conn) || 0, index: idx, body: body });
+}
+function showLocalError(msg) {
+  var banner = $("errorBanner");
+  banner.textContent = msg;
+  banner.classList.remove("hidden");
+}
+function hideError() { $("errorBanner").classList.add("hidden"); }
+
+// ---- 事件 ----
+openidea.onMessage(function (raw) {
+  var msg;
+  try { msg = JSON.parse(raw); } catch (e) { return; }
+  if (msg.type === "init") {
+    conns = msg.conns || [];
+    if (msg.state) {
+      for (var k in S) if (msg.state[k] !== undefined) S[k] = msg.state[k];
+      if (!Array.isArray(S.conds)) S.conds = [];
+    }
+    renderAll();
+  } else if (msg.type === "result" && msg.seq === seq) {
+    running = false;
+    var btn = $("runBtn");
+    btn.disabled = false;
+    btn.textContent = "▶ 执行查询";
+    S.result = msg;
+    renderResult();
+    saveState();
+  }
+});
+
+document.addEventListener("DOMContentLoaded", function () {
+  // 还原插件注入的持久化状态（frame 重载后仍能恢复界面）。
+  var saved = (typeof START === "string") ? null : START;
+  if (saved && typeof saved === "object") {
+    for (var k in S) if (saved[k] !== undefined) S[k] = saved[k];
+    if (!Array.isArray(S.conds)) S.conds = [];
+  }
+  renderAll();
+  send({ type: "ready" });
+
+  $("connSel").addEventListener("change", function () { S.conn = Number(this.value) || 0; renderIndices(); saveState(); });
+  $("indexSel").addEventListener("change", function () { S.index = this.value; saveState(); });
+  $("sizeInput").addEventListener("input", function () { S.size = this.value; dslChanged(); });
+  $("sizeInput").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  $("logicSeg").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    S.logic = b.dataset.v; renderLogic(); dslChanged();
+  });
+  $("viewSeg").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    S.view = b.dataset.v; renderResult(); saveState();
+  });
+  $("addCond").addEventListener("click", function () {
+    S.conds.push({ f: "", op: "term", v: "" });
+    renderConds(); dslChanged();
+    var rows = $("condRows").querySelectorAll("input.f");
+    if (rows.length) rows[rows.length - 1].focus();
+  });
+  $("advChk").addEventListener("change", function () {
+    S.advanced = this.checked;
+    if (S.advanced) S.raw = JSON.stringify(buildBody(), null, 2);
+    $("dslEdit").value = S.advanced ? (S.raw || "") : "";
+    renderDsl(); saveState();
+  });
+  $("dslEdit").addEventListener("input", function () { S.raw = this.value; saveState(); });
+  $("copyDsl").addEventListener("click", function () {
+    copyText(S.advanced ? $("dslEdit").value : $("dslView").textContent);
+    this.textContent = "已复制";
+    var b = this; setTimeout(function () { b.textContent = "复制"; }, 1200);
+  });
+  $("copyJson").addEventListener("click", function () {
+    if (!S.result || !S.result.ok) return;
+    copyText(JSON.stringify({ took: S.result.took, total: S.result.total, hits: S.result.hits }, null, 2));
+    this.textContent = "已复制";
+    var b = this; setTimeout(function () { b.textContent = "复制 JSON"; }, 1200);
+  });
+  $("runBtn").addEventListener("click", run);
+  $("retryBtn").addEventListener("click", function () { send({ type: "refresh" }); });
+});
+</script>
+</body>
+</html>
