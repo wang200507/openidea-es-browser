@@ -87,20 +87,21 @@ pub struct EsPlugin {
     /// 查询构建器页面状态（页面自己保存，这里持久化以便 frame 重载后还原）。
     qb_state: Value,
     qb_loaded: bool,
+    /// 正在查看错误详情的连接下标（点击失败的连接节点时设置）。
+    error_view: Option<usize>,
 }
 
 fn project_of(ctx: &Invocation) -> Result<openidea_plugin::Project, Error> {
     Ok(ctx.project().ok_or("请先打开一个项目")?)
 }
 
-/// 把「主机未批准 / denied」类错误翻译成可操作的提示。
+/// 把「主机未批准 / denied」类错误翻译成可操作的提示（动作在前，树里一行能看到）。
 fn friendly(msg: &str) -> String {
-    if msg.contains("denied") || msg.contains("Denied") {
-        format!(
-            "{msg}\n主机尚未批准：请打开 Settings › Plugins › ES Browser，重新应用该地址设置并在弹窗中点「允许」。"
-        )
+    let m = msg.trim();
+    if m.contains("denied") || m.contains("Denied") || m.contains("not granted") {
+        format!("主机未批准：打开插件设置重新应用地址并在弹窗点「允许」，然后刷新重试（{m}）")
     } else {
-        msg.to_string()
+        m.to_string()
     }
 }
 
@@ -741,6 +742,26 @@ impl Views for EsPlugin {
             }
         }
 
+        // 错误连接详情页：点击失败的连接节点时进入。
+        if let Some(ci) = self.error_view {
+            if let Some(c) = self.conns.get(ci) {
+                if let Some(e) = &c.error {
+                    let label = &c.label;
+                    let err = friendly(e);
+                    return Ok(View::new(Body::Message(format!(
+                        "连接「{label}」失败\n\n{err}\n\n\
+                         解决办法：打开 Settings › Plugins › ES Browser，重新应用该地址（es.url / es.url2 / es.url3）\
+                         并在弹窗中点「允许」，然后点「重试」。同一主机换端口不需要重新批准，只有换主机才需要。"
+                    )))
+                    .button(Button::new("ev-retry", "重试").icon("refresh"))
+                    .button(Button::new("ev-settings", "打开设置").icon("settings"))
+                    .button(Button::new("ev-back", "返回").icon("hierarchy")));
+                }
+            }
+            // 连接已恢复或下标失效：回到树视图。
+            self.error_view = None;
+        }
+
         let mut items: Vec<TreeItem> = Vec::new();
         for (ci, c) in self.conns.iter().enumerate() {
             let group = format!("conn:{ci}");
@@ -852,6 +873,18 @@ impl Views for EsPlugin {
             ViewEvent::Button(id) if id == "open-settings" => {
                 host::open_settings(None)?;
             }
+            ViewEvent::Button(id) if id == "ev-settings" => {
+                host::open_settings(None)?;
+            }
+            ViewEvent::Button(id) if id == "ev-retry" => {
+                self.error_view = None;
+                self.reload(ctx)?;
+                host::refresh_view(VIEW);
+            }
+            ViewEvent::Button(id) if id == "ev-back" => {
+                self.error_view = None;
+                host::refresh_view(VIEW);
+            }
             ViewEvent::Button(id) if id == "toggle-expand" => {
                 let keys = self.expandable_keys();
                 if self.all_expanded() {
@@ -885,6 +918,16 @@ impl Views for EsPlugin {
             }
             ViewEvent::Activate(key) => {
                 let key = key.to_string();
+                if let Some(rest) = key.strip_prefix("conn:") {
+                    // 点击连接节点：失败的进错误详情页（带解决办法），成功的展开/收起。
+                    if let Ok(ci) = rest.parse::<usize>() {
+                        if self.conns.get(ci).map(|c| c.error.is_some()).unwrap_or(false) {
+                            self.error_view = Some(ci);
+                            host::refresh_view(VIEW);
+                            return Ok(());
+                        }
+                    }
+                }
                 if let Some(ci) = key
                     .strip_prefix("health:")
                     .and_then(|s| s.parse::<usize>().ok())

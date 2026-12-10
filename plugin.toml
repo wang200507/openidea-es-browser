@@ -1,11 +1,11 @@
 id = "wang200507.es-browser"
 name = "ES Browser"
-version = "0.2.3"
+version = "0.2.4"
 description = "Elasticsearch browser for OpenIDEA: browse cluster health and indices with expand/collapse control, build queries visually (conditions + AND/OR, DSL preview/advanced mode), inspect mappings and settings, run read-only search DSL from the editor, and expose read-only MCP tools for AI agents. All requests go through host::fetch (no raw sockets); credentials stay in the IDE keychain."
 authors = ["wang200507 <wang200507@126.com>"]
 homepage = "https://github.com/wang200507/openidea-es-browser"
 license = "MIT"
-change-notes = "0.2.3 — 修复执行查询返回 HTTP 406：带请求体的 POST 现在显式声明 Content-Type: application/json。0.2.2 — 「关于」改为渲染完整的关于页（连接状态/使用说明/安全边界）；连接节点支持右键重命名（storage 持久化）；树与界面细节美化。0.2.1 — 索引归入所属连接节点下（可随分组一起收起）；新增「＋ 添加连接」按钮：输入 ES 地址并自动复制，引导到设置槽位完成授权。0.2.0 — 索引树支持单个/全部展开与收起（按钮状态同步）；新增查询构建器：多连接/索引选择、条件增删改与 AND/OR 组合、DSL 预览与高级模式、执行查询并以表格/JSON 展示结果与错误。"
+change-notes = "0.2.4 — 主机未批准时给出中文引导：点击失败的连接节点查看解决办法，可直接打开设置并重试。0.2.3 — 修复执行查询返回 HTTP 406：带请求体的 POST 现在显式声明 Content-Type: application/json。0.2.2 — 「关于」改为渲染完整的关于页（连接状态/使用说明/安全边界）；连接节点支持右键重命名（storage 持久化）；树与界面细节美化。0.2.1 — 索引归入所属连接节点下（可随分组一起收起）；新增「＋ 添加连接」按钮：输入 ES 地址并自动复制，引导到设置槽位完成授权。0.2.0 — 索引树支持单个/全部展开与收起（按钮状态同步）；新增查询构建器：多连接/索引选择、条件增删改与 AND/OR 组合、DSL 预览与高级模式、执行查询并以表格/JSON 展示结果与错误。"
 categories = ["database", "tools", "ai"]
 icon = "icon.svg"
 engines.openidea = "^1.19"
