@@ -5,7 +5,17 @@ description = "Elasticsearch browser for OpenIDEA: browse cluster health and ind
 authors = ["wang200507 <wang200507@126.com>"]
 homepage = "https://github.com/wang200507/openidea-es-browser"
 license = "MIT"
-change-notes = "0.2.4 — 主机未批准时给出中文引导：点击失败的连接节点查看解决办法，可直接打开设置并重试。0.2.3 — 修复执行查询返回 HTTP 406：带请求体的 POST 现在显式声明 Content-Type: application/json。0.2.2 — 「关于」改为渲染完整的关于页（连接状态/使用说明/安全边界）；连接节点支持右键重命名（storage 持久化）；树与界面细节美化。0.2.1 — 索引归入所属连接节点下（可随分组一起收起）；新增「＋ 添加连接」按钮：输入 ES 地址并自动复制，引导到设置槽位完成授权。0.2.0 — 索引树支持单个/全部展开与收起（按钮状态同步）；新增查询构建器：多连接/索引选择、条件增删改与 AND/OR 组合、DSL 预览与高级模式、执行查询并以表格/JSON 展示结果与错误。"
+change-notes = """0.2.4 — friendly guidance when a host is not approved.
+
+- Permission-denied errors now show actionable guidance first (re-apply the address in Settings and allow the popup), with the raw error kept in parentheses
+- Clicking a failed connection node opens an error detail view with Open Settings / Retry / Back buttons
+- Approval is one-time per host: another port on the same host needs no re-approval
+
+中文：0.2.4 — 主机未批准时给出可操作的引导。
+
+- 「主机未批准」类错误改为动作优先的中文提示（先说解决办法，原始错误放括号里）
+- 点击失败的连接节点进入错误详情页，带「打开设置 / 重试 / 返回」按钮
+- 说明批准规则：每个主机一次性批准，同主机换端口无需重新批准"""
 categories = ["database", "tools", "ai"]
 icon = "icon.svg"
 engines.openidea = "^1.19"
