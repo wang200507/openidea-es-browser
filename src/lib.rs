@@ -95,11 +95,28 @@ fn project_of(ctx: &Invocation) -> Result<openidea_plugin::Project, Error> {
     Ok(ctx.project().ok_or("请先打开一个项目")?)
 }
 
-/// 把「主机未批准 / denied」类错误翻译成可操作的提示（动作在前，树里一行能看到）。
+/// 把「主机未批准 / denied」类错误翻译成单行可操作提示（树 detail 用，动作在前）。
 fn friendly(msg: &str) -> String {
     let m = msg.trim();
     if m.contains("denied") || m.contains("Denied") || m.contains("not granted") {
-        format!("主机未批准：打开插件设置重新应用地址并在弹窗点「允许」，然后刷新重试（{m}）")
+        "主机未批准：插件设置的权限列表点 Approve 后刷新（点连接节点看详情）".to_string()
+    } else {
+        m.to_string()
+    }
+}
+
+/// 主机未批准的完整引导（错误详情页 / 关于页用，可以多行）。
+fn guidance(msg: &str) -> String {
+    let m = msg.trim();
+    if m.contains("denied") || m.contains("Denied") || m.contains("not granted") {
+        format!(
+            "主机未批准（{m}）。\n\n\
+             解决办法（二选一）：\n\
+             ① 打开 插件设置 › ES Browser，在下方权限列表找到该地址对应的 \
+             net:setting / net.http:setting 条目，点「Approve」（重装插件后需做一次）；\n\
+             ② 或把地址改一下再改回并重新应用，在弹窗中点「允许」。\n\n\
+             完成后回插件点「刷新 / 重试」。同一主机换端口无需重新批准，只有换主机才需要。"
+        )
     } else {
         m.to_string()
     }
@@ -574,7 +591,8 @@ impl EsPlugin {
             "ES Browser",
             &format!(
                 "「{}」已复制到剪贴板。请粘贴到连接 {slot_no} 的地址框（设置键 {slot_key}），\
-                 应用设置并在弹窗中点「允许」，然后回 ES 面板点「刷新」。",
+                 应用设置并在弹窗中点「允许」。若权限列表出现待批准（Approve）条目，也请点一下，\
+                 然后回 ES 面板点「刷新」。",
                 base.url
             ),
         );
@@ -685,7 +703,7 @@ impl Views for EsPlugin {
                         "label": c.label,
                         "url": c.base.as_ref().map(|b| b.url.clone()).unwrap_or_default(),
                         "ok": c.error.is_none() && c.base.is_some(),
-                        "error": c.error.clone().unwrap_or_default(),
+                        "error": c.error.clone().map(|e| guidance(&e)).unwrap_or_default(),
                         "cluster": c.cluster_name.clone().unwrap_or_default(),
                         "version": c.version.clone().unwrap_or_default(),
                         "health": c.health.clone().unwrap_or_default(),
@@ -747,11 +765,9 @@ impl Views for EsPlugin {
             if let Some(c) = self.conns.get(ci) {
                 if let Some(e) = &c.error {
                     let label = &c.label;
-                    let err = friendly(e);
+                    let err = guidance(e);
                     return Ok(View::new(Body::Message(format!(
-                        "连接「{label}」失败\n\n{err}\n\n\
-                         解决办法：打开 Settings › Plugins › ES Browser，重新应用该地址（es.url / es.url2 / es.url3）\
-                         并在弹窗中点「允许」，然后点「重试」。同一主机换端口不需要重新批准，只有换主机才需要。"
+                        "连接「{label}」失败\n\n{err}"
                     )))
                     .button(Button::new("ev-retry", "重试").icon("refresh"))
                     .button(Button::new("ev-settings", "打开设置").icon("settings"))

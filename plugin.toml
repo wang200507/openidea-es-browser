@@ -1,21 +1,21 @@
 id = "wang200507.es-browser"
 name = "ES Browser"
-version = "0.2.4"
+version = "0.2.5"
 description = "Elasticsearch browser for OpenIDEA: browse cluster health and indices with expand/collapse control, build queries visually (conditions + AND/OR, DSL preview/advanced mode), inspect mappings and settings, run read-only search DSL from the editor, and expose read-only MCP tools for AI agents. All requests go through host::fetch (no raw sockets); credentials stay in the IDE keychain."
 authors = ["wang200507 <wang200507@126.com>"]
 homepage = "https://github.com/wang200507/openidea-es-browser"
 license = "MIT"
-change-notes = """0.2.4 — friendly guidance when a host is not approved.
+change-notes = """0.2.5 — clearer host-approval guidance (fixes truncated error display).
 
-- Permission-denied errors now show actionable guidance first (re-apply the address in Settings and allow the popup), with the raw error kept in parentheses
-- Clicking a failed connection node opens an error detail view with Open Settings / Retry / Back buttons
-- Approval is one-time per host: another port on the same host needs no re-approval
+- Host-not-approved errors now say exactly what to do: open the plugin's permission list and click Approve (needed once after reinstalling), then refresh
+- Clicking a failed connection opens a full guide with both approval paths (Approve button, or re-apply the address) plus Open Settings / Retry / Back
+- The About page now wraps long error text onto its own line instead of truncating it
 
-中文：0.2.4 — 主机未批准时给出可操作的引导。
+中文：0.2.5 — 更清晰的主机批准引导（修复错误显示不全）。
 
-- 「主机未批准」类错误改为动作优先的中文提示（先说解决办法，原始错误放括号里）
-- 点击失败的连接节点进入错误详情页，带「打开设置 / 重试 / 返回」按钮
-- 说明批准规则：每个主机一次性批准，同主机换端口无需重新批准"""
+- 「主机未批准」错误直接给出准确操作：在插件设置的权限列表点 Approve（重装后需一次），然后刷新
+- 点击失败的连接进入完整引导页，两条批准路径都列出（点 Approve 按钮 / 重新应用地址），带「打开设置 / 重试 / 返回」
+- 关于页的长错误文本改为独立换行完整显示，不再截断"""
 categories = ["database", "tools", "ai"]
 icon = "icon.svg"
 engines.openidea = "^1.19"
