@@ -1,21 +1,63 @@
 id = "wang200507.es-browser"
 name = "ES Browser"
-version = "0.2.5"
-description = "Elasticsearch browser for OpenIDEA: browse cluster health and indices with expand/collapse control, build queries visually (conditions + AND/OR, DSL preview/advanced mode), inspect mappings and settings, run read-only search DSL from the editor, and expose read-only MCP tools for AI agents. All requests go through host::fetch (no raw sockets); credentials stay in the IDE keychain."
+version = "0.2.6"
+description = """
+排查问题要一页页翻索引和 Mapping，切去 Kibana 再切回来很打断节奏。ES Browser 把只读的 Elasticsearch 浏览器放进侧边栏：看集群、查数据、给内置 AI Agent 供数，都不用离开 IDE。
+
+【连接与索引】
+· 最多三套 ES 连接（如测试 / 预发 / 生产），各自分组，显示集群名、版本与健康状态
+· 索引行带文档数与磁盘占用；支持全部展开 / 收起，连接可右键重命名
+· 点索引节点直接执行 Mapping / Settings / Search 预览（前 5 条），结果进 Output
+
+【查询】
+· 查询构建器：增删条件（10 种操作符），AND / OR 组合，DSL 实时预览；高级模式直接编辑 JSON
+· 编辑器选中一段查询 JSON，右键 Run Search DSL 选索引执行
+· 结果支持表格 / JSON 双视图，错误给出可读说明
+
+【给 AI Agent 用】
+· 只读 MCP 工具 `es_list_indices` / `es_search`：Agent 可列出索引并查询文档，size 上限 100 防止拖全量
+
+【安全边界】
+· 只发 GET 与 POST _search，没有任何写入或删除操作
+· Authorization 头存在 IDE 钥匙串，插件不可读取，仅由 IDE 注入请求
+· 一址一授权：每个连接地址单独确认；明文 HTTP 默认拒绝并额外提示
+
+上手：在 Settings › Plugins › ES Browser 填 1–3 个地址即可；也可点工具窗口「＋ 添加连接」输入地址，校验后跳转设置完成授权。认证支持 ApiKey 或完整 Basic Authorization 头值，存在系统钥匙串。
+
+English — Investigating an issue means hopping between indices and mappings, and every trip to Kibana breaks your rhythm. ES Browser puts a read-only Elasticsearch client in the sidebar: inspect clusters, run queries and feed the built-in AI agent without leaving the IDE.
+
+[Connections and indices]
+· Up to three ES connections (e.g. test / staging / prod), each in its own group with cluster name, version and health
+· Index rows show document count and disk usage; expand or collapse all, right-click a connection to rename it
+· Click an index node to run Mapping / Settings / Search preview (5 hits); output goes to the Output panel
+
+[Querying]
+· Visual query builder: add and edit conditions (10 operators), combine with AND / OR, live DSL preview; advanced mode edits the JSON directly
+· Select a query JSON in the editor and run "Run Search DSL" from the context menu to pick an index
+· Results in table or JSON view, with readable error messages
+
+[For AI agents]
+· Read-only MCP tools `es_list_indices` and `es_search`: the agent can list indices and query documents, size capped at 100 so it never pulls everything
+
+[Safety boundaries]
+· Only GET and POST _search are ever sent — no write or delete calls
+· The Authorization header lives in the IDE keychain; the plugin cannot read it and the IDE injects it at request time
+· One approval per host: every connection address is approved separately, and plain HTTP is denied by default with an extra warning
+
+Getting started: fill in one to three addresses in Settings › Plugins › ES Browser, or click "＋ Add Connection" in the toolbar — the address is normalized and the settings page opens for approval. Authentication accepts an ApiKey or a full Basic Authorization header, stored in the system keychain.
+"""
 authors = ["wang200507 <wang200507@126.com>"]
 homepage = "https://github.com/wang200507/openidea-es-browser"
 license = "MIT"
-change-notes = """0.2.5 — clearer host-approval guidance (fixes truncated error display).
+change-notes = """0.2.6 — the marketplace overview is now a bilingual long-form page: what the extension does, how to use it, and where the boundaries are.
 
-- Host-not-approved errors now say exactly what to do: open the plugin's permission list and click Approve (needed once after reinstalling), then refresh
-- Clicking a failed connection opens a full guide with both approval paths (Approve button, or re-apply the address) plus Open Settings / Retry / Back
-- The About page now wraps long error text onto its own line instead of truncating it
+- Overview covers connections and indices, querying, AI agent tools and safety boundaries, plus getting-started notes, followed by the English version
+- No functional changes in this release
 
-中文：0.2.5 — 更清晰的主机批准引导（修复错误显示不全）。
+中文：0.2.6 — 插件详情页改为中英双语长文，讲清功能、用法与边界。
 
-- 「主机未批准」错误直接给出准确操作：在插件设置的权限列表点 Approve（重装后需一次），然后刷新
-- 点击失败的连接进入完整引导页，两条批准路径都列出（点 Approve 按钮 / 重新应用地址），带「打开设置 / 重试 / 返回」
-- 关于页的长错误文本改为独立换行完整显示，不再截断"""
+- 概览分连接与索引 / 查询 / 给 AI Agent 用 / 安全边界，附上手指引，先中文后英文
+- 本版本无功能改动"""
 categories = ["database", "tools", "ai"]
 icon = "icon.svg"
 engines.openidea = "^1.19"

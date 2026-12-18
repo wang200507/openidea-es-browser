@@ -3,7 +3,7 @@
 OpenIDEA 的 Elasticsearch 只读浏览器。浏览集群与索引、查看 Mapping/Settings、执行 Search DSL，并给 IDE 内置 AI Agent 提供只读查询工具。
 
 - 插件 ID：`wang200507.es-browser`
-- 版本：0.2.3（SDK `openidea-plugin v0.1.58` / plugin API 1.21，manifest engines `^1.19`）
+- 版本：0.2.6（SDK `openidea-plugin v0.1.58` / plugin API 1.21，manifest engines `^1.19`）
 - License：MIT
 
 ## 功能
